@@ -25,7 +25,7 @@ MIXED_PORT="$(get_setting MIXED_PORT 7890)"
 API_PORT="$(get_setting CLASH_API_PORT 9090)"
 SECRET="$(get_setting CLASH_SECRET '')"
 CLASH_API="http://127.0.0.1:${API_PORT}"
-UT_URL="$(get_setting UT_URL https://www.gstatic.com/generate_204)"
+UT_URL="$(get_setting UT_URL https://cp.cloudflare.com/generate_204)"
 NO_PROXY_LIST="localhost,127.0.0.1,::1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,162.105.0.0/16,.local,.pku.edu.cn"
 
 api() {

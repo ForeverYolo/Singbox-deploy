@@ -14,12 +14,12 @@
 
 settings.env 为 KEY=VALUE 文本，涉及的键（均可缺省）：
   SUB_URL        订阅地址
-  SUB_UA         拉订阅时使用的 User-Agent（默认 clash.meta）
-  AIRPORT_DOH    机场专用 DoH（用于解析机场节点域名，如 sakura.node）
+  SUB_UA         拉订阅时使用的 User-Agent（默认 sing-box 1.14.2）
+  AIRPORT_DOH    机场专用 DoH（用于解析机场节点域名，如 example.node）
   CLASH_SECRET   Clash API 密钥
   MIXED_PORT     本地 mixed 入站端口（默认 7890）
   CLASH_API_PORT Clash API 端口（默认 9090）
-  UT_URL         urltest 测速地址（默认 https://www.gstatic.com/generate_204）
+  UT_URL         urltest 测速地址（默认 https://cp.cloudflare.com/generate_204）
 """
 
 import argparse
@@ -33,7 +33,7 @@ import sys
 import urllib.parse
 import urllib.request
 
-DEFAULT_UT_URL = "https://www.gstatic.com/generate_204"
+DEFAULT_UT_URL = "https://cp.cloudflare.com/generate_204"
 CONTROL_TYPES = {"selector", "urltest", "direct", "block", "dns", "dyngroup"}
 
 
@@ -716,6 +716,18 @@ def parse_uri_list(lines):
 # sing-box JSON
 # ----------------------------------------------------------------------------
 
+def _sanitize_node(o):
+    """清理 sing-box 订阅里常见的非标准字段，使节点适配本项目的配置模板。"""
+    o = json.loads(json.dumps(o))
+    # 部分机场订阅给出 "transport": []（空列表），对 sing-box 无意义，删掉
+    if "transport" in o and not isinstance(o["transport"], dict):
+        o.pop("transport")
+    # 节点级的 domain_resolver 指向机场自己的 DNS tag（如 pdns），
+    # 本项目用 route.default_domain_resolver 统一处理，避免 tag 不匹配
+    o.pop("domain_resolver", None)
+    return o
+
+
 def extract_outbounds_from_config(cfg):
     outs = []
     for o in cfg.get("outbounds", []) or []:
@@ -725,7 +737,7 @@ def extract_outbounds_from_config(cfg):
             continue
         if not o.get("type") or not o.get("server"):
             continue
-        outs.append(json.loads(json.dumps(o)))  # deep copy
+        outs.append(_sanitize_node(o))
     return outs
 
 
@@ -790,6 +802,18 @@ def parse_subscription(raw):
     )
 
 
+def filter_info_nodes(nodes):
+    """跳过机场夹带的公告/网站节点（如 "网站: https://example.org"）。"""
+    out = []
+    for n in nodes:
+        tag = str(n.get("tag") or "")
+        if "://" in tag:
+            print(f"[info] 跳过公告/网址节点: {tag}", file=sys.stderr)
+            continue
+        out.append(n)
+    return out
+
+
 def dedupe_tags(nodes):
     used = set()
     out = []
@@ -840,6 +864,11 @@ def build_config(nodes, settings, airport_doh, config_dir):
             srv["server_port"] = u.port
         if u.path:
             srv["path"] = u.path
+        # DoH 服务器本身如果是域名（如 public-dns.example.com），需要用公共 DNS
+        # bootstrap 解析它，否则会报 missing domain_resolver（sing-box 1.12+）
+        if not is_ip(u.hostname):
+            srv["domain_resolver"] = "direct-dns"
+            dns_rules.append({"domain": [u.hostname], "server": "direct-dns"})
         dns_servers.append(srv)
         domains = []
         for h in server_hosts:
@@ -848,7 +877,7 @@ def build_config(nodes, settings, airport_doh, config_dir):
             dns_rules.append({"domain": domains, "server": "airport-dns"})
     elif any(not (h.endswith(".com") or h.endswith(".net") or h.endswith(".org") or h.endswith(".cn") or is_ip(h)) for h in server_hosts):
         print(
-            "[warn] 节点里存在私有/非公网域名 (如 sakura.node)，但未配置 AIRPORT_DOH；"
+            "[warn] 节点里存在私有/非公网域名 (如 example.node)，但未配置 AIRPORT_DOH；"
             "若解析失败请设置 AIRPORT_DOH",
             file=sys.stderr,
         )
@@ -983,21 +1012,23 @@ def main():
             url = args.sub_url or settings.get("SUB_URL", "")
             if not url:
                 sys.exit("错误: 未提供订阅地址（--sub-url 或 settings.env 里的 SUB_URL）")
-            ua = settings.get("SUB_UA") or "clash.meta"
+            ua = settings.get("SUB_UA") or "sing-box 1.14.2"
             try:
                 raw, final_url = fetch(url, ua)
             except Exception as e:  # noqa: BLE001
                 sys.exit(f"错误: 拉取订阅失败: {e}\n提示: 可先 proxy_on 再重试，或检查 SUB_URL/网络")
         nodes, detected = parse_subscription(raw)
-        if detected and not airport_doh:
+        if detected:
+            # 订阅（sing-box 格式）自带的 DoH 比 settings 里的旧值更新，优先使用
+            if detected != settings.get("AIRPORT_DOH", ""):
+                update_settings_file(args.settings, "AIRPORT_DOH", detected)
             airport_doh = detected
             doh_source = "subscription"
-            update_settings_file(args.settings, "AIRPORT_DOH", detected)
 
     if not nodes:
         sys.exit("错误: 订阅里没有解析出任何可用节点（查看上面的 [warn] 信息）")
 
-    nodes = dedupe_tags(nodes)
+    nodes = dedupe_tags(filter_info_nodes(nodes))
     config_dir = os.path.dirname(os.path.abspath(args.out))
     cfg = build_config(nodes, settings, airport_doh, config_dir)
 

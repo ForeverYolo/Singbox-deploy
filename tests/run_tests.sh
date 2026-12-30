@@ -17,7 +17,7 @@ AIRPORT_DOH=https://192.0.2.10:843/dns-query/testtoken
 CLASH_SECRET=test-secret-123
 MIXED_PORT=17890
 CLASH_API_PORT=19090
-UT_URL=https://www.gstatic.com/generate_204
+UT_URL=https://cp.cloudflare.com/generate_204
 EOF
 chmod 600 "$TMP/settings.env"
 
@@ -53,10 +53,14 @@ assert cfg["log"]["level"] == "warn"
 # DNS / DoH
 dns = cfg["dns"]
 airport = [s for s in dns["servers"] if s["tag"] == "airport-dns"][0]
-assert airport["server"] == "192.0.2.10" and airport["server_port"] == 843
-assert airport["path"] == "/dns-query/testtoken"
-assert dns["rules"][0]["server"] == "airport-dns"
-assert "*.example.node" in dns["rules"][0]["domain"]
+if name in ("clash", "uris-plain", "uris-b64", "import"):
+    assert airport["server"] == "192.0.2.10" and airport["server_port"] == 843
+    assert airport["path"] == "/dns-query/testtoken"
+airport_rule = [r for r in dns["rules"] if r.get("server") == "airport-dns" and r.get("domain")]
+assert airport_rule, "缺少指向 airport-dns 的节点域名解析规则"
+assert "*.example.node" in airport_rule[0]["domain"]
+if not airport["server"].replace(".", "").isdigit():
+    assert airport.get("domain_resolver") == "direct-dns"
 # route
 route = cfg["route"]
 assert route["final"] == "proxy"
@@ -125,6 +129,42 @@ assert u["美国 Reality"]["tls"]["reality"]["short_id"] == "a1b2"
 assert u["韩国 Hysteria2"]["tls"]["insecure"] is True
 assert u["新加坡 TUIC"]["tls"]["alpn"] == ["h3"]
 print("  OK 字段细节")
+PY
+
+echo "== 6. sing-box JSON 订阅（机场怪癖：空 transport / 节点级 domain_resolver / 网址节点 / 重名 / 域名 DoH）"
+cat > "$TMP/settings-sub.env" <<'EOF'
+CLASH_SECRET=test-secret-123
+MIXED_PORT=17890
+CLASH_API_PORT=19090
+UT_URL=https://cp.cloudflare.com/generate_204
+EOF
+chmod 600 "$TMP/settings-sub.env"
+python3 "$CONV" --settings "$TMP/settings-sub.env" --out "$TMP/sub.json" --source-file "$FIX/singbox_sub_sample.json"
+check_config "singbox-sub" "$TMP/sub.json" 4 "vless" "vless" "vmess" "vmess"
+python3 - "$TMP/sub.json" "$TMP/settings-sub.env" <<'PY'
+import json, sys
+cfg = json.load(open(sys.argv[1]))
+outs = cfg["outbounds"]
+tags = [o["tag"] for o in outs if o["type"] not in ("selector", "urltest", "direct")]
+assert "网站: https://example.org" not in tags, "网址节点未被过滤"
+assert "美国 1x #2" in tags, f"重名未去重: {tags}"
+nodes = [o for o in outs if o["type"] not in ("selector", "urltest", "direct")]
+for n in nodes:
+    if n["tag"] == "香港 1x":
+        assert "transport" not in n, "空 transport 未清理"
+    assert "domain_resolver" not in n, f"{n['tag']}: 节点级 domain_resolver 未清理"
+    assert isinstance(n.get("transport", {}), dict)
+dns = cfg["dns"]
+airport = [s for s in dns["servers"] if s["tag"] == "airport-dns"][0]
+assert airport["server"] == "public-dns.example.uk" and airport["server_port"] == 8443
+assert airport["path"] == "/dns-query/tok"
+assert airport["domain_resolver"] == "direct-dns", "域名 DoH 缺少 bootstrap domain_resolver"
+assert dns["rules"][0] == {"domain": ["public-dns.example.uk"], "server": "direct-dns"}
+assert any(r.get("domain") and "example.node" in r["domain"] for r in dns["rules"])
+assert cfg["route"]["default_domain_resolver"] == {"server": "airport-dns"}
+settings = open(sys.argv[2]).read()
+assert "AIRPORT_DOH=https://public-dns.example.uk:8443/dns-query/tok" in settings, "未从订阅写回 AIRPORT_DOH"
+print("  OK sing-box 订阅怪癖与 DoH bootstrap")
 PY
 
 echo

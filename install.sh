@@ -7,7 +7,7 @@
 #
 # 可选参数:
 #   --doh-url URL        机场专用 DoH（如 https://47.103.23.157:843/dns-query/xxxx），
-#                        用于解析只有机场 DNS 才能解析的节点域名（如 sakura.node）
+#                        用于解析只有机场 DNS 才能解析的节点域名（如 example.node）
 #   --version VER        sing-box 版本（默认 1.14.2）
 #   --bin PATH           使用本地已有的 sing-box 二进制，不下载
 #   --mirror URL         GitHub 加速前缀（如 https://gh-proxy.com/），默认自动回退
@@ -238,12 +238,12 @@ ensure_settings() {
         cat > "$SETTINGS" <<EOF
 # singbox-deploy settings —— chmod 600，含密钥，不要提交到 git / 共享目录
 SUB_URL=${SUB_URL}
-SUB_UA=clash.meta
+SUB_UA=sing-box 1.14.2
 AIRPORT_DOH=${DOH_URL}
 CLASH_SECRET=${secret}
 MIXED_PORT=7890
 CLASH_API_PORT=9090
-UT_URL=https://www.gstatic.com/generate_204
+UT_URL=https://cp.cloudflare.com/generate_204
 EOF
         chmod 600 "$SETTINGS"
         log "已生成 $SETTINGS（含随机 Clash API secret）"

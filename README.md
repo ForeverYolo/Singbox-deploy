@@ -62,7 +62,7 @@ proxy status            # 状态：服务/当前节点/延迟/环境变量
 | 参数 | 说明 |
 |---|---|
 | `--sub-url URL` | 机场订阅地址（保存到 `settings.env`，600 权限） |
-| `--doh-url URL` | 机场专用 DoH，用于解析只有机场 DNS 能解析的节点域名（如 `sakura.node`）；不传则尝试从订阅内容检测 |
+| `--doh-url URL` | 机场专用 DoH，用于解析只有机场 DNS 能解析的节点域名（如 `example.node`）；不传则尝试从订阅内容检测 |
 | `--import-config FILE` | 从已有 sing-box `config.json` 迁移节点 |
 | `--version VER` | sing-box 版本，默认 `1.14.2` |
 | `--bin PATH` | 使用本机已有的 sing-box 二进制，不联网下载 |
@@ -118,7 +118,7 @@ pstat        # 等价于 proxy status
 
 `proxy update` 的流程：
 
-1. 用 `SUB_UA`（默认 `clash.meta`，很多机场按 UA 返回不同格式）拉取 `SUB_URL`
+1. 用 `SUB_UA`（默认 `sing-box 1.14.2`，很多机场按 UA 返回不同格式；sing-box 格式还能自动带出机场 DoH）拉取 `SUB_URL`
 2. `sub2singbox.py` 自动识别格式并转换
 3. 写入临时文件（600）→ `sing-box check` 校验
 4. 备份旧配置 → 原子替换 `config.json`
@@ -161,7 +161,7 @@ bash tests/run_tests.sh
 ## 常见问题
 
 - **`proxy update` 报「找不到匹配节点/配置校验失败」**：旧配置会保留（`config.json` 不变），可看 `config.json.bak` 和命令输出；先跑 `proxy doctor`。
-- **节点域名解析不了**（如 `sakura.node`）：设置 `AIRPORT_DOH`（`--doh-url` 或 `proxy update` 前写入 `settings.env`）。
+- **节点域名解析不了**（如 `example.node`）：设置 `AIRPORT_DOH`（`--doh-url` 或 `proxy update` 前写入 `settings.env`）。
   机场私有域名只能由机场的 DoH 解析。
 - **GitHub 下载失败**：用 `--mirror https://gh-proxy.com/`，或从其它机器拷 sing-box 二进制后 `--bin /path/to/sing-box`。
-- **`proxy status` 延迟测试超时但日志显示有流量**：`UT_URL` 可能被当前节点屏蔽，可在 `settings.env` 改 `UT_URL`（默认 `https://www.gstatic.com/generate_204`）。
+- **`proxy status` 延迟测试超时但日志显示有流量**：`UT_URL` 可能被当前节点屏蔽，可在 `settings.env` 改 `UT_URL`（默认 `https://cp.cloudflare.com/generate_204`）。
