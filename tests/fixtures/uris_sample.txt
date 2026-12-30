@@ -1,0 +1,7 @@
+vmess://eyJ2IjoiMiIsInBzIjoi5rWL6K+VIEhLIDEiLCJhZGQiOiJleGFtcGxlLm5vZGUiLCJwb3J0IjoiMjAwMDgiLCJpZCI6IjExMTExMTExLTExMTEtMTExMS0xMTExLTExMTExMTExMTExMSIsImFpZCI6IjAiLCJzY3kiOiJhdXRvIiwibmV0IjoidGNwIiwidHlwZSI6Im5vbmUiLCJob3N0IjoiIiwicGF0aCI6IiIsInRscyI6IiJ9
+vless://22222222-2222-2222-2222-222222222222@example.node:443?encryption=none&security=reality&sni=www.example.com&fp=chrome&pbk=abcdefghijklmnopqrstuvwxyz0123456789ABCDEF&sid=a1b2&type=tcp&flow=xtls-rprx-vision#%E7%BE%8E%E5%9B%BD%20Reality
+trojan://p%40ssw0rd@example.node:443?sni=www.example.com&type=ws&path=%2Ftrojan&host=www.example.com#%E8%8B%B1%E5%9B%BD%20Trojan
+ss://YWVzLTI1Ni1nY206c2VjcmV0@example.node:8388#%E6%97%A5%E6%9C%AC%20SS
+hysteria2://hy2pass@example.node:8443?sni=www.example.com&insecure=1#%E9%9F%A9%E5%9B%BD%20Hysteria2
+tuic://33333333-3333-3333-3333-333333333333:tuicpass@example.node:8444?sni=www.example.com&alpn=h3&congestion_control=bbr#%E6%96%B0%E5%8A%A0%E5%9D%A1%20TUIC
+anytls://anytlspass@example.node:443?sni=www.example.com#%E9%A6%99%E6%B8%AF%20AnyTLS

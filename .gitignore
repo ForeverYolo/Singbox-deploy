@@ -1,0 +1,7 @@
+# 本地运行/测试产物（仓库中不得出现任何密钥与订阅内容）
+*.tmp
+*.bak
+__pycache__/
+tests/tmp/
+tests/out/
+.DS_Store

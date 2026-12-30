@@ -1,0 +1,30 @@
+{
+  "log": {"level": "info", "timestamp": true},
+  "dns": {
+    "servers": [
+      {
+        "type": "https",
+        "tag": "airport-dns",
+        "server": "192.0.2.10",
+        "server_port": 843,
+        "path": "/dns-query/testtoken",
+        "tls": {"enabled": true, "insecure": true}
+      }
+    ],
+    "final": "airport-dns"
+  },
+  "outbounds": [
+    {"type": "selector", "tag": "proxy", "outbounds": ["auto", "旧节点 A"], "default": "auto"},
+    {"type": "urltest", "tag": "auto", "outbounds": ["旧节点 A"], "url": "https://www.gstatic.com/generate_204"},
+    {"type": "direct", "tag": "direct"},
+    {
+      "type": "vmess",
+      "tag": "旧节点 A",
+      "server": "example.node",
+      "server_port": 20008,
+      "uuid": "11111111-1111-1111-1111-111111111111",
+      "security": "auto",
+      "alter_id": 0
+    }
+  ]
+}

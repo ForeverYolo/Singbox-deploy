@@ -1,0 +1,15 @@
+[Unit]
+Description=sing-box proxy client (singbox-deploy)
+Documentation=https://github.com/SagerNet/sing-box
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/sing-box run -c %h/.config/sing-box/config.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=default.target
