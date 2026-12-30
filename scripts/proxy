@@ -103,13 +103,18 @@ status() {
         echo "sing-box: 未运行"
     fi
     if is_running; then
-        local node code
+        local node out code elapsed
         node="$(api /proxies/proxy 2>/dev/null | jq -r '.now // "未知"' 2>/dev/null || echo "未知")"
         echo "当前节点: ${node}"
-        code="$(curl -s --max-time 8 -x "http://127.0.0.1:${MIXED_PORT}" -o /dev/null \
-            -w '%{http_code} (%{time_total}s)' "${UT_URL}" 2>/dev/null || true)"
-        [[ -z "$code" ]] && code="失败/超时"
-        echo "延迟测试: ${code}"
+        out="$(curl -s --max-time 8 -x "http://127.0.0.1:${MIXED_PORT}" -o /dev/null \
+            -w '%{http_code} %{time_total}' "${UT_URL}" 2>/dev/null || true)"
+        code="${out%% *}"
+        elapsed="${out##* }"
+        if [[ -n "$out" && "$code" != "000" && -n "$elapsed" ]]; then
+            echo "连通性: OK (HTTP ${code}, ${elapsed}s)"
+        else
+            echo "连通性: 失败/超时"
+        fi
     fi
     if [[ -n "${https_proxy:-}" ]]; then
         echo "环境变量: 已设置 (${https_proxy})"
@@ -279,7 +284,7 @@ doctor() {
     chk "Clash API 节点列表" "$([[ "${count:-0}" -gt 0 ]] && echo 1 || echo 0)" "${count:-0} 个节点"
     local code
     code="$(curl -s --max-time 8 -x "http://127.0.0.1:${MIXED_PORT}" -o /dev/null -w '%{http_code}' "${UT_URL}" 2>/dev/null || true)"
-    chk "代理连通性" "$([[ "$code" == "200" || "$code" == "204" ]] && echo 1 || echo 0)" "$UT_URL -> ${code:-失败}"
+    chk "代理连通性" "$([[ "$code" == "200" || "$code" == "204" ]] && echo 1 || echo 0)" "$UT_URL -> HTTP ${code:-失败}"
     if grep -q "# >>> singbox-deploy >>>" "$HOME/.bashrc" 2>/dev/null; then
         chk "shell 集成 (.bashrc)" 1
     else
